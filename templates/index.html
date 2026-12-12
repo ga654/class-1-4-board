@@ -1,225 +1,773 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>１－４掲示板 / Class 1-4 Board</title>
-    
-    <!-- PWA用の設定 -->
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <meta name="apple-mobile-web-app-title" content="１－４掲示板">
-    <link rel="apple-touch-icon" href="/static/icon.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>１－４ 黒板掲示板</title>
 
-    <style>
-        body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 10px; background-color: #f9f9f9; }
-        h1 { text-align: center; color: #333; margin-bottom: 5px; }
-        .notification-btn { background-color: #007bff; color: white; border: none; padding: 10px; border-radius: 4px; cursor: pointer; width: 100%; font-size: 14px; margin-bottom: 20px; font-weight: bold; }
-        .form-box { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .form-group { margin-bottom: 10px; }
-        label { display: block; font-weight: bold; margin-bottom: 5px; }
-        .lang-en { font-weight: normal; font-size: 13px; color: #666; display: block; margin-top: 2px; }
-        input[type="text"], input[type="date"], textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
-        .submit-btn { background-color: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; }
-        .error { color: red; font-weight: bold; text-align: center; }
-        .post-card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 15px; border-left: 5px solid #007bff; }
-        .subject { font-size: 18px; font-weight: bold; color: #007bff; margin: 0 0 10px 0; }
-        .meta { font-size: 14px; color: #666; margin-bottom: 10px; }
-        .badge { background: #ffc107; padding: 2px 6px; border-radius: 4px; font-size: 12px; color: #333; }
-        .delete-form { display: flex; gap: 5px; align-items: center; justify-content: flex-end; margin-top: 15px; padding-top: 10px; border-top: 1px dashed #eee; }
-        .delete-input { width: 90px !important; padding: 4px !important; font-size: 12px; }
-        .delete-btn { background-color: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; width: auto; }
+  <!-- PWA用の設定 -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="１－４掲示板">
+  <link rel="apple-touch-icon" href="/static/icon.png">
 
-        /* 📱 iPhone専用 強制ホーム画面追加モーダルのスタイル */
-        #pwa-modal {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(0,0,0,0.9); color: white; z-index: 9999;
-            text-align: center; justify-content: center; align-items: center; flex-direction: column; padding: 20px; box-sizing: border-box;
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 14px;
+      background-color: #162922;
+      color: #f8fafc;
+      line-height: 1.6;
+    }
+
+    /* 黒板フレーム */
+    .blackboard {
+      background-color: #1f3c31;
+      border: 8px solid #7c4a21;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(0, 0, 0, 0.25);
+      position: relative;
+    }
+
+    .board-title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      color: #fffdf5;
+      margin: 4px 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px dashed rgba(255, 253, 245, 0.4);
+      letter-spacing: 0.05em;
+    }
+
+    /* ホーム画面の4つの黒板メニューボタン */
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .menu-card {
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 253, 245, 0.55);
+      border-radius: 14px;
+      padding: 18px 10px;
+      text-align: center;
+      color: #fffdf5;
+      cursor: pointer;
+      min-height: 108px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .menu-card:active {
+      transform: scale(0.97);
+      background-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .menu-icon {
+      font-size: 30px;
+      margin-bottom: 6px;
+    }
+
+    .menu-label {
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .menu-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .menu-count {
+      margin-top: 6px;
+      font-size: 12px;
+      background-color: rgba(0, 0, 0, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #fffdf5;
+    }
+
+    /* チョーク枠の色アクセント */
+    .chalk-yellow { border-color: #fde047; color: #fef08a; }
+    .chalk-blue   { border-color: #7dd3fc; color: #bae6fd; }
+    .chalk-green  { border-color: #86efac; color: #bbf7d0; }
+    .chalk-pink   { border-color: #f9a8d4; color: #fbcfe8; }
+
+    /* 戻るバー */
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(255, 253, 245, 0.35);
+    }
+
+    .back-btn {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #fffdf5;
+      border: 1px solid rgba(255, 253, 245, 0.5);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      min-height: 40px;
+    }
+
+    .section-heading {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 0;
+      color: #fffdf5;
+    }
+
+    /* ボタン共通（スマホで押しやすいサイズ） */
+    .btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-notify {
+      background-color: #0284c7;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .btn-submit {
+      background-color: #16a34a;
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-gray {
+      background-color: #475569;
+      color: #ffffff;
+    }
+
+    /* フォーム・カード */
+    .box {
+      background-color: rgba(15, 32, 26, 0.65);
+      border: 1.5px solid rgba(255, 253, 245, 0.3);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 5px;
+      color: #f1f5f9;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    textarea {
+      width: 100%;
+      font-size: 16px; /* iOSの入力時自動ズームを防止 */
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+
+    .post-card {
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 253, 245, 0.35);
+      border-left: 5px solid #fde047;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-blue  { border-left-color: #7dd3fc; }
+    .card-green { border-left-color: #86efac; }
+    .card-pink  { border-left-color: #f9a8d4; }
+
+    .post-subject {
+      font-size: 17px;
+      font-weight: bold;
+      color: #fef08a;
+      margin: 0 0 6px;
+    }
+
+    .card-blue .post-subject  { color: #bae6fd; }
+    .card-green .post-subject { color: #bbf7d0; }
+    .card-pink .post-subject  { color: #fbcfe8; }
+
+    .post-meta {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0 0 8px;
+    }
+
+    .post-body {
+      font-size: 15px;
+      color: #ffffff;
+      white-space: pre-wrap;
+      margin: 0 0 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: #fde047;
+      color: #1e293b;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .delete-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(255, 253, 245, 0.25);
+    }
+
+    .delete-input {
+      width: 125px !important;
+      font-size: 15px !important;
+      padding: 8px 10px !important;
+    }
+
+    .delete-btn {
+      background-color: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      min-height: 38px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .msg-error {
+      background-color: rgba(220, 38, 38, 0.25);
+      border: 1px solid #f87171;
+      color: #fecaca;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .msg-success {
+      background-color: rgba(22, 163, 74, 0.25);
+      border: 1px solid #4ade80;
+      color: #bbf7d0;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .note-banner {
+      background-color: rgba(249, 168, 212, 0.14);
+      border: 1px dashed #f9a8d4;
+      color: #fce7f3;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+
+    /* 画面切り替え制御 */
+    .view-section {
+      display: none;
+    }
+    .view-section.active {
+      display: block;
+    }
+
+    /* 折りたたみ設定 */
+    details.settings-box {
+      margin-top: 14px;
+      background-color: rgba(15, 32, 26, 0.55);
+      border: 1px solid rgba(255, 253, 245, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    details.settings-box summary {
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+      color: #cbd5e1;
+      padding: 4px 0;
+    }
+
+    /* iPhone専用 ホーム画面追加案内モーダル */
+    #pwa-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.92);
+      color: white;
+      z-index: 9999;
+      text-align: center;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      padding: 20px;
+    }
+    #pwa-modal h2 {
+      color: #fde047;
+      font-size: 20px;
+      margin-bottom: 14px;
+    }
+    #pwa-modal p {
+      font-size: 15px;
+      line-height: 1.7;
+      margin-bottom: 20px;
+      text-align: left;
+      max-width: 420px;
+    }
+  </style>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/sw.js')
+        .then(() => console.log('Service Worker Registered'));
+    }
+
+    const publicVapidKey = "{{ vapid_public_key }}";
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window) || !('PushManager' in window)) {
+        alert('このブラウザは通知に対応していません。');
+        return;
+      }
+
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          alert('通知がブロックされました。スマホの設定から許可してください。');
+          return;
         }
-        #pwa-modal h2 { color: #ffc107; font-size: 22px; margin-bottom: 15px; }
-        #pwa-modal p { font-size: 14px; line-height: 1.6; margin-bottom: 20px; text-align: left; max-width: 450px; }
-        .plus-box { display: inline-block; border: 1px solid white; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
-    </style>
 
-    <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/static/sw.js')
-            .then(() => console.log('Service Worker Registered'));
-        }
-
-        // サーバーから渡された公開鍵をセット
-        const publicVapidKey = "{{ vapid_public_key }}";
-
-        function urlBase64ToUint8Array(base64String) {
-            const padding = '='.repeat((4 - base64String.length % 4) % 4);
-            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
-            const rawData = window.atob(base64);
-            const outputArray = new Uint8Array(rawData.length);
-            for (let i = 0; i < rawData.length; ++i) {
-                outputArray[i] = rawData.charCodeAt(i);
-            }
-            return outputArray;
-        }
-
-        async function requestNotificationPermission() {
-            if (!('Notification' in window) || !('PushManager' in window)) {
-                alert('This browser does not support notifications. / このブラウザは通知に対応していません。');
-                return;
-            }
-
-            try {
-                const permission = await Notification.requestPermission();
-                if (permission !== 'granted') {
-                    alert('Notifications blocked. / 通知がブロックされました。');
-                    return;
-                }
-
-                const registration = await navigator.serviceWorker.ready;
-                const subscription = await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
-                });
-
-                // Flaskサーバー（Supabase）に購読情報を送信
-                const response = await fetch('/save-subscription', {
-                    method: 'POST',
-                    body: JSON.stringify(subscription),
-                    headers: { 'Content-Type': 'application/json' }
-                });
-
-                if (response.ok) {
-                    alert('Notifications enabled! / 通知の設定が完了しました！');
-                } else {
-                    alert('Failed to save on server. / サーバーへの保存に失敗しました。');
-                }
-            } catch (err) {
-                console.error('Push subscription error:', err);
-                alert('通知の登録中にエラーが発生しました。');
-            }
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            const isOldiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-            const isNewiOS = navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /Macintosh/.test(navigator.userAgent);
-            const isRunningOniOS = isOldiOS || isNewiOS;
-            const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-
-            if (isRunningOniOS && !isStandalone) {
-                document.getElementById('pwa-modal').style.display = 'flex';
-            }
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
         });
-    </script>
+
+        const response = await fetch('/save-subscription', {
+          method: 'POST',
+          body: JSON.stringify(subscription),
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        if (response.ok) {
+          alert('通知の設定が完了しました！');
+        } else {
+          alert('サーバーへの保存に失敗しました。');
+        }
+      } catch (err) {
+        console.error('Push subscription error:', err);
+        alert('通知の登録中にエラーが発生しました。');
+      }
+    }
+
+    // 画面切り替え関数（最後の画面を記憶）
+    function openView(viewId) {
+      document.querySelectorAll('.view-section').forEach(el => {
+        el.classList.remove('active');
+      });
+      const target = document.getElementById(viewId);
+      if (target) {
+        target.classList.add('active');
+        sessionStorage.setItem('lastView', viewId);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const isOldiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const isNewiOS = navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /Macintosh/.test(navigator.userAgent);
+      const isRunningOniOS = isOldiOS || isNewiOS;
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+
+      if (isRunningOniOS && !isStandalone) {
+        document.getElementById('pwa-modal').style.display = 'flex';
+      }
+
+      // 投稿・削除後も開いていた画面を復元
+      const savedView = sessionStorage.getItem('lastView');
+      if (savedView && document.getElementById(savedView)) {
+        openView(savedView);
+      }
+    });
+  </script>
 </head>
 <body>
 
-    <!-- 📱 iPhoneユーザー用ロック画面（日・英対応） -->
-    <div id="pwa-modal">
-        <h2>📱 ホーム画面に追加してください / Add to Home Screen</h2>
-        <p>
-            <strong>【日本語】</strong><br>
-            「１－４掲示板」で通知を受け取るには、アプリとしてホーム画面に追加する必要があります。<br>
-            1. Safari画面の下にある<strong>「共有ボタン」</strong>をタップします。<br>
-            2. <strong>「ホーム画面に追加」</strong>をタップします。<br><br>
-            <strong>【English】</strong><br>
-            To receive notifications from this board, you need to add it to your Home Screen.<br>
-            1. Tap the <strong>"Share" button</strong> at the bottom of Safari.<br>
-            2. Scroll down and tap <strong>"Add to Home Screen"</strong>.
-        </p>
-    </div>
+  <!-- iPhoneユーザー用 ホーム画面追加案内 -->
+  <div id="pwa-modal">
+    <h2>📱 ホーム画面に追加してください</h2>
+    <p>
+      iPhoneで「１－４掲示板」の通知を受け取るには、ホーム画面に追加する必要があります。<br><br>
+      1. Safariの下にある<strong>「共有ボタン（□に↑）」</strong>をタップ<br>
+      2. 下にスクロールして<strong>「ホーム画面に追加」</strong>をタップ<br>
+      3. ホーム画面にできたアイコンから開いてください
+    </p>
+  </div>
 
-    <h1>📝 １－４掲示板</h1>
+  <div class="blackboard">
+    <h1 class="board-title">📝 １－４ 黒板掲示板</h1>
+
+    {% if error %}<div class="msg-error">{{ error }}</div>{% endif %}
+    {% if success %}<div class="msg-success">{{ success }}</div>{% endif %}
 
     {% if not is_logged_in %}
-    <!-- 🔒 閲覧制限画面（日・英対応） -->
-    <div class="form-box" style="margin-top: 50px; text-align: center;">
-        <h3>🔒 クラスの合言葉を入力してください<br><span style="font-size: 16px; color:#666; font-weight:normal;">Please enter the class password</span></h3>
-        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+      <!-- 🔒 ログイン画面 -->
+      <div class="box" style="text-align: center; margin-top: 12px;">
+        <p style="font-size: 16px; font-weight: bold; margin-bottom: 12px;">🔒 クラスの合言葉を入力してください</p>
         <form method="POST">
-            <div class="form-group">
-                <input type="text" name="login_password" placeholder="合言葉 / Password" required style="text-align: center; font-size: 18px; padding: 10px;">
-            </div>
-            <button type="submit" class="submit-btn" style="background-color: #007bff;">掲示板を見る / View Board</button>
+          <div class="form-group">
+            <input type="text" name="login_password" placeholder="合言葉を入力" required style="text-align: center; font-size: 18px;">
+          </div>
+          <button type="submit" class="btn btn-primary">黒板を見る</button>
         </form>
-    </div>
+      </div>
+
     {% else %}
-    <!-- 🔓 メイン画面（日・英対応） -->
-    
-    <button class="notification-btn" onclick="requestNotificationPermission()">🔔 通知を受け取る設定をする / Enable Notifications</button>
+      <!-- 🏠 1. 黒板ホーム画面（メニュー） -->
+      <div id="view-home" class="view-section active">
+        <p style="text-align: center; font-size: 14px; color: #e2e8f0; margin: 0 0 14px;">
+          見たい項目をタップしてください
+        </p>
 
-    <div class="form-box">
-        <h3>📢 新しい連絡を投稿する / Post New Update</h3>
-        {% if error %}<p class="error">{{ error }}</p>{% endif %}
-        <form method="POST">
-            <div class="form-group">
-                <label>教科 <span class="lang-en">Subject</span></label>
-                <input type="text" name="subject" placeholder="例：数学、国語 / e.g. Math, Japanese" required>
-            </div>
-            <div class="form-group">
-                <label>宿題・連絡内容 <span class="lang-en">Homework / Content</span></label>
-                <textarea name="content" rows="3" placeholder="例：ワークP.24〜25 / e.g. Workbook P.24-25" required></textarea>
-            </div>
-            <div class="form-group">
-                <label>明日必要な持ち物（空欄でもOK） <span class="lang-en">Belongings needed for tomorrow (Optional)</span></label>
-                <input type="text" name="belongings" placeholder="例：定規、コンパス / e.g. Ruler, Compass">
-            </div>
-            <div class="form-group">
-                <label>提出・確認の期限日 <span class="lang-en">Deadline</span></label>
-                <input type="date" name="deadline" required>
-            </div>
-            <div class="form-group">
-                <label style="color: #dc3545;">クラスの合言葉 <span class="lang-en" style="color: #dc3545;">Class Password (for verification)</span></label>
-                <input type="text" name="password" placeholder="合言葉を入力 / Enter Password" required>
-            </div>
-            <button type="submit" class="submit-btn">掲示板にのせる / Post to Board</button>
-        </form>
-    </div>
+        <div class="menu-grid">
+          <button type="button" class="menu-card chalk-yellow" onclick="openView('view-homework')">
+            <span class="menu-icon">📚</span>
+            <span class="menu-label">提出物</span>
+            <span class="menu-sub">宿題・ワーク・期限</span>
+            <span class="menu-count">{{ homework_list|length }}件</span>
+          </button>
 
-    <hr>
+          <button type="button" class="menu-card chalk-blue" onclick="openView('view-timetable')">
+            <span class="menu-icon">🗓️</span>
+            <span class="menu-label">明日の時間割</span>
+            <span class="menu-sub">授業・時間変更</span>
+            <span class="menu-count">{{ timetable_list|length }}件</span>
+          </button>
 
-    <h3>📌 現在の連絡一覧 / Current Updates</h3>
-    <div>
-        {% for post in homework_list %}
-        <div class="post-card">
-            <p class="subject">【{{ post.subject }}】</p>
-            <p class="meta">⏰ 期限 / Deadline: <strong>{{ post.deadline }}</strong></p>
-            <p><strong>Content:</strong><br>{{ post.content }}</p>
-            {% if post.belongings %}
-            <p>🎒 <strong>Belongings:</strong> <span class="badge">{{ post.belongings }}</span></p>
-            {% endif %}
-            
-            <!-- ❌ 削除用フォーム -->
-            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
-                <input type="text" name="delete_password" placeholder="合言葉 / Pass" required class="delete-input">
-                <button type="submit" class="delete-btn">❌ 消す / Delete</button>
-            </form>
+          <button type="button" class="menu-card chalk-green" onclick="openView('view-event')">
+            <span class="menu-icon">🏫</span>
+            <span class="menu-label">行事</span>
+            <span class="menu-sub">終業式・学年集会</span>
+            <span class="menu-count">{{ event_list|length }}件</span>
+          </button>
+
+          <button type="button" class="menu-card chalk-pink" onclick="openView('view-party')">
+            <span class="menu-icon">🎉</span>
+            <span class="menu-label">打ち上げ</span>
+            <span class="menu-sub">日程・連絡・持ち物</span>
+            <span class="menu-count">{{ party_list|length }}件</span>
+          </button>
         </div>
-        {% else %}
-        <p>現在、連絡はありません。全員忘れ物なし！<br>No updates right now. No homework left!</p>
-        {% endfor %}
-    </div>
 
-    <!-- ⚙️ パスワード変更フォーム（管理者専用） -->
-    <div class="form-box" style="margin-top: 40px; border-top: 4px solid #6c757d;">
-        <h3>⚙️ パスワード設定変更 / Change Passwords</h3>
-        {% if success %}<p style="color: green; font-weight: bold; text-align: center;">{{ success }}</p>{% endif %}
-        <form method="POST">
+        <button type="button" class="btn btn-notify" onclick="requestNotificationPermission()">
+          🔔 新しい投稿の通知を受け取る
+        </button>
+
+        <!-- パスワード変更（折りたたみ） -->
+        <details class="settings-box">
+          <summary>⚙️ 合言葉（パスワード）の設定変更</summary>
+          <form method="POST" style="margin-top: 12px;">
             <div class="form-group">
-                <label>新しい閲覧パスワード <span class="lang-en">New View Password (for students)</span></label>
-                <input type="text" name="new_view_password" placeholder="例：5678" required>
+              <label>新しい閲覧用の合言葉（みんな用）</label>
+              <input type="text" name="new_view_password" placeholder="例：5678" required>
             </div>
             <div class="form-group">
-                <label>新しい書き込みパスワード <span class="lang-en">New Write Password (for admins)</span></label>
-                <input type="text" name="new_write_password" placeholder="例：efgh" required>
+              <label>新しい書き込み用の合言葉（係用）</label>
+              <input type="text" name="new_write_password" placeholder="例：efgh" required>
             </div>
             <div class="form-group">
-                <label style="color: #dc3545;">現在の書き込みパスワード（本人確認） <span class="lang-en" style="color: #dc3545;">Current Write Password (for safety)</span></label>
-                <input type="text" name="current_write_password" placeholder="現在のパスワード / Current Password" required>
+              <label style="color: #fca5a5;">現在の書き込み用の合言葉（確認）</label>
+              <input type="text" name="current_write_password" placeholder="現在の書き込み合言葉" required>
             </div>
-            <button type="submit" class="submit-btn" style="background-color: #6c757d;">パスワードを更新する / Update Passwords</button>
-        </form>
-    </div>
+            <button type="submit" class="btn btn-gray">合言葉を更新する</button>
+          </form>
+        </details>
+      </div>
+
+      <!-- 📚 2. 提出物画面 -->
+      <div id="view-homework" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">📚 提出物</h2>
+        </div>
+
+        <div class="box">
+          <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 新しい提出物を書く</h3>
+          <form method="POST">
+            <input type="hidden" name="category" value="homework">
+            <div class="form-group">
+              <label>教科・タイトル</label>
+              <input type="text" name="subject" placeholder="例：数学ワーク" required>
+            </div>
+            <div class="form-group">
+              <label>内容</label>
+              <textarea name="content" rows="3" placeholder="例：P.24〜25 丸つけまで" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>必要な持ち物（なければ空欄）</label>
+              <input type="text" name="belongings" placeholder="例：定規、コンパス">
+            </div>
+            <div class="form-group">
+              <label>提出期限</label>
+              <input type="date" name="deadline" required>
+            </div>
+            <div class="form-group">
+              <label style="color: #fca5a5;">書き込み用の合言葉</label>
+              <input type="text" name="password" placeholder="合言葉を入力" required>
+            </div>
+            <button type="submit" class="btn btn-submit">提出物をのせる</button>
+          </form>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 提出物一覧</h3>
+        {% for post in homework_list %}
+          <div class="post-card">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">⏰ 期限：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">現在、提出物の連絡はありません。</p>
+        {% endfor %}
+      </div>
+
+      <!-- 🗓️ 3. 明日の時間割画面 -->
+      <div id="view-timetable" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">🗓️ 明日の時間割</h2>
+        </div>
+
+        <div class="box">
+          <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 時間割・変更を書く</h3>
+          <form method="POST">
+            <input type="hidden" name="category" value="timetable">
+            <div class="form-group">
+              <label>日付・曜日など</label>
+              <input type="text" name="subject" placeholder="例：12/14(月) 時間割" required>
+            </div>
+            <div class="form-group">
+              <label>1〜6限の教科・変更連絡</label>
+              <textarea name="content" rows="4" placeholder="例：1国 2数 3英 4理 5社 6学活" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>特別に必要な持ち物（任意）</label>
+              <input type="text" name="belongings" placeholder="例：体操服、習字道具">
+            </div>
+            <div class="form-group">
+              <label>対象日</label>
+              <input type="date" name="deadline" required>
+            </div>
+            <div class="form-group">
+              <label style="color: #fca5a5;">書き込み用の合言葉</label>
+              <input type="text" name="password" placeholder="合言葉を入力" required>
+            </div>
+            <button type="submit" class="btn btn-submit">時間割をのせる</button>
+          </form>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 時間割一覧</h3>
+        {% for post in timetable_list %}
+          <div class="post-card card-blue">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">📅 対象日：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">まだ時間割の連絡はありません。</p>
+        {% endfor %}
+      </div>
+
+      <!-- 🏫 4. 行事画面 -->
+      <div id="view-event" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">🏫 行事</h2>
+        </div>
+
+        <div class="box">
+          <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 行事連絡を書く</h3>
+          <form method="POST">
+            <input type="hidden" name="category" value="event">
+            <div class="form-group">
+              <label>行事名</label>
+              <input type="text" name="subject" placeholder="例：終業式・大掃除" required>
+            </div>
+            <div class="form-group">
+              <label>集合時間・連絡内容</label>
+              <textarea name="content" rows="3" placeholder="例：8:25教室集合、上履き持ち帰り" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>持ち物（任意）</label>
+              <input type="text" name="belongings" placeholder="例：大きな袋、雑巾">
+            </div>
+            <div class="form-group">
+              <label>日付</label>
+              <input type="date" name="deadline" required>
+            </div>
+            <div class="form-group">
+              <label style="color: #fca5a5;">書き込み用の合言葉</label>
+              <input type="text" name="password" placeholder="合言葉を入力" required>
+            </div>
+            <button type="submit" class="btn btn-submit">行事をのせる</button>
+          </form>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 行事一覧</h3>
+        {% for post in event_list %}
+          <div class="post-card card-green">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">📅 日付：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">まだ行事の連絡はありません。</p>
+        {% endfor %}
+      </div>
+
+      <!-- 🎉 5. 打ち上げ画面 -->
+      <div id="view-party" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">🎉 打ち上げ</h2>
+        </div>
+
+        <div class="note-banner">
+          ⚠️ 本名・電話番号・LINE ID・自宅住所などの個人情報は書かないでください。
+        </div>
+
+        <div class="box">
+          <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 打ち上げ連絡を書く</h3>
+          <form method="POST">
+            <input type="hidden" name="category" value="party">
+            <div class="form-group">
+              <label>タイトル</label>
+              <input type="text" name="subject" placeholder="例：2学期打ち上げ連絡" required>
+            </div>
+            <div class="form-group">
+              <label>日時・場所・連絡事項</label>
+              <textarea name="content" rows="3" placeholder="例：終業式の日の放課後、駅前集合" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>持ち物・予算など（任意）</label>
+              <input type="text" name="belongings" placeholder="例：参加費〇〇円">
+            </div>
+            <div class="form-group">
+              <label>開催日・回答期限</label>
+              <input type="date" name="deadline" required>
+            </div>
+            <div class="form-group">
+              <label style="color: #fca5a5;">書き込み用の合言葉</label>
+              <input type="text" name="password" placeholder="合言葉を入力" required>
+            </div>
+            <button type="submit" class="btn btn-submit">連絡をのせる</button>
+          </form>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 打ち上げ一覧</h3>
+        {% for post in party_list %}
+          <div class="post-card card-pink">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">📅 日程・期限：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物・予算：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">まだ打ち上げの連絡はありません。</p>
+        {% endfor %}
+      </div>
     {% endif %}
+  </div>
 
 </body>
 </html>

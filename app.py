@@ -1,21 +1,37 @@
+import os
 import json
 import requests
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from pywebpush import WebPushException, webpush
 
 app = Flask(__name__)
-app.secret_key = "class_1_4_secret_key_999"
+app.secret_key = os.environ.get("SECRET_KEY", "class_1_4_secret_key_999")
 
 # ========================================================
 # 🔗 Supabase ＆ プッシュ通知（VAPID）の設定
 # ========================================================
-SUPABASE_URL = "https://lhdalwtppyufudtjkxtk.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZGFsd3RwcHl1ZnVkdGpreHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxNTA2NzMsImV4cCI6MjEwNzcyNjY3M30.I5ePEyIV3o6tUNyf7zq78SC1MdMYMK4nBKm2057Onjg"
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://lhdalwtppyufudtjkxtk.supabase.co")
+SUPABASE_KEY = os.environ.get(
+    "SUPABASE_KEY",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoZGFsd3RwcHl1ZnVkdGpreHRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxNTA2NzMsImV4cCI6MjEwNzcyNjY3M30.I5ePEyIV3o6tUNyf7zq78SC1MdMYMK4nBKm2057Onjg",
+)
 
-# 🔑 【ここにさっき取得した鍵を貼り付けてください】
-VAPID_PUBLIC_KEY = "BIaxU3i84TQorBGdAXL0IWaCXVjNAgaDM5p8rHdWGG19ZLhn3WOmaI2yMHP7pfR-ehpsD6R0oi0bUXDroyGuNak"
-VAPID_PRIVATE_KEY = "zGVHtLa6eKh3k0uJfE7x0vcL_efXh27cdAP7tOhfCWg"
-VAPID_CLAIMS = {"sub": "mailto:admin@example.com"}
+VAPID_PUBLIC_KEY = os.environ.get(
+    "VAPID_PUBLIC_KEY",
+    "BIaxU3i84TQorBGdAXL0IWaCXVjNAgaDM5p8rHdWGG19ZLhn3WOmaI2yMHP7pfR-ehpsD6R0oi0bUXDroyGuNak",
+)
+VAPID_PRIVATE_KEY = os.environ.get(
+    "VAPID_PRIVATE_KEY",
+    "zGVHtLa6eKh3k0uJfE7x0vcL_efXh27cdAP7tOhfCWg",
+)
+VAPID_CLAIMS = {"sub": os.environ.get("VAPID_CLAIMS_SUB", "mailto:admin@example.com")}
+
+CATEGORY_LABELS = {
+    "homework": "提出物",
+    "timetable": "明日の時間割",
+    "event": "行事",
+    "party": "打ち上げ",
+}
 
 HEADERS = {
     "apikey": SUPABASE_KEY,
@@ -73,7 +89,7 @@ def index():
 
     if request.method == "POST":
         if "login_password" in request.form:
-            login_password = request.form.get("login_password").strip()
+            login_password = request.form.get("login_password", "").strip()
             if login_password == VIEW_PASSWORD:
                 session["is_logged_in"] = True
                 return redirect(url_for("index"))
@@ -84,14 +100,19 @@ def index():
             if not session.get("is_logged_in"):
                 return redirect(url_for("index"))
 
-            subject = request.form.get("subject")
-            content = request.form.get("content")
-            belongings = request.form.get("belongings")
-            deadline = request.form.get("deadline")
-            password = request.form.get("password").strip()
+            category = request.form.get("category", "homework").strip()
+            if category not in CATEGORY_LABELS:
+                category = "homework"
+
+            subject = request.form.get("subject", "").strip()
+            content = request.form.get("content", "").strip()
+            belongings = request.form.get("belongings", "").strip()
+            deadline = request.form.get("deadline", "").strip()
+            password = request.form.get("password", "").strip()
 
             if password == WRITE_PASSWORD:
                 payload = {
+                    "category": category,
                     "subject": subject,
                     "content": content,
                     "belongings": belongings,
@@ -104,9 +125,10 @@ def index():
                         headers=HEADERS,
                         timeout=5,
                     )
+                    label = CATEGORY_LABELS[category]
                     send_push_notification(
-                        "新しい宿題が追加されました！",
-                        f"教科: {subject}\n内容: {content}",
+                        f"【{label}】に新しい連絡があります",
+                        f"{label}が更新されました。黒板を確認してください。",
                     )
                 except Exception as e:
                     print(f"Error posting: {e}")
@@ -118,9 +140,9 @@ def index():
             if not session.get("is_logged_in"):
                 return redirect(url_for("index"))
 
-            current_write_pass = request.form.get("current_write_password").strip()
-            new_view = request.form.get("new_view_password").strip()
-            new_write = request.form.get("new_write_password").strip()
+            current_write_pass = request.form.get("current_write_password", "").strip()
+            new_view = request.form.get("new_view_password", "").strip()
+            new_write = request.form.get("new_write_password", "").strip()
 
             if current_write_pass == WRITE_PASSWORD:
                 payload = {"view_password": new_view, "write_password": new_write}
@@ -138,17 +160,30 @@ def index():
             else:
                 error = "現在の書き込み合言葉が違います！ / Incorrect Current Password"
 
-    homework_list = get_data_from_supabase("homework")
-    if not isinstance(homework_list, list):
-        homework_list = []
-    homework_list = sorted(
-        homework_list, key=lambda x: x.get("id", 0), reverse=True
-    )
+    all_posts = get_data_from_supabase("homework")
+    if not isinstance(all_posts, list):
+        all_posts = []
+    all_posts = sorted(all_posts, key=lambda x: x.get("id", 0), reverse=True)
+
+    grouped_posts = {
+        "homework": [],
+        "timetable": [],
+        "event": [],
+        "party": [],
+    }
+    for post in all_posts:
+        cat = post.get("category") or "homework"
+        if cat not in grouped_posts:
+            cat = "homework"
+        grouped_posts[cat].append(post)
 
     is_logged_in = session.get("is_logged_in", False)
     return render_template(
         "index.html",
-        homework_list=homework_list,
+        homework_list=grouped_posts["homework"],
+        timetable_list=grouped_posts["timetable"],
+        event_list=grouped_posts["event"],
+        party_list=grouped_posts["party"],
         error=error,
         success=success,
         is_logged_in=is_logged_in,
@@ -190,7 +225,7 @@ def delete_post(post_id):
         else "abcd"
     )
 
-    password = request.form.get("delete_password").strip()
+    password = request.form.get("delete_password", "").strip()
     if password == WRITE_PASSWORD:
         try:
             requests.delete(
