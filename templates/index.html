@@ -401,6 +401,7 @@
     }
 
     async function requestNotificationPermission() {
+        alert("1");
       if (!('Notification' in window) || !('PushManager' in window)) {
         alert('このブラウザは通知に対応していません。iPhoneの場合はSafariで「ホーム画面に追加」してから開いてください。');
         return;
