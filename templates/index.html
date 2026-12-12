@@ -155,6 +155,13 @@
       margin-bottom: 12px;
     }
 
+    .btn-open-form {
+      background-color: #f59e0b;
+      color: #0f172a;
+      margin-top: 16px;
+      margin-bottom: 12px;
+    }
+
     .btn-submit {
       background-color: #16a34a;
       color: #ffffff;
@@ -179,6 +186,15 @@
       margin-bottom: 14px;
     }
 
+    /* 一番下の書き込み欄（最初は非表示） */
+    .write-box {
+      display: none;
+      margin-top: 8px;
+    }
+    .write-box.open {
+      display: block;
+    }
+
     .form-group {
       margin-bottom: 12px;
     }
@@ -195,7 +211,7 @@
     input[type="date"],
     textarea {
       width: 100%;
-      font-size: 16px; /* iOSの入力時自動ズームを防止 */
+      font-size: 16px;
       padding: 11px 12px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
@@ -367,10 +383,11 @@
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/static/sw.js')
-        .then(() => console.log('Service Worker Registered'));
+        .then(() => console.log('Service Worker Registered'))
+        .catch((err) => console.warn('SW register warning:', err));
     }
 
-    const publicVapidKey = "{{ vapid_public_key }}";
+    const publicVapidKey = "{{ (vapid_public_key or '') | trim }}";
 
     function urlBase64ToUint8Array(base64String) {
       const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -385,7 +402,12 @@
 
     async function requestNotificationPermission() {
       if (!('Notification' in window) || !('PushManager' in window)) {
-        alert('このブラウザは通知に対応していません。');
+        alert('このブラウザは通知に対応していません。iPhoneの場合はSafariで「ホーム画面に追加」してから開いてください。');
+        return;
+      }
+
+      if (!publicVapidKey) {
+        alert('通知キー（VAPID_PUBLIC_KEY）がサーバーに設定されていません。');
         return;
       }
 
@@ -415,7 +437,22 @@
         }
       } catch (err) {
         console.error('Push subscription error:', err);
-        alert('通知の登録中にエラーが発生しました。');
+        alert('通知の登録中にエラーが発生しました: ' + (err.message || err));
+      }
+    }
+
+    // 各画面の一番下の書き込み欄を開閉する
+    function toggleWriteForm(formId, btnEl) {
+      const box = document.getElementById(formId);
+      if (!box) return;
+      const isOpen = box.classList.toggle('open');
+      if (btnEl) {
+        btnEl.textContent = isOpen ? '✕ 書き込み欄を閉じる' : '✏️ 新しく書き込む';
+      }
+      if (isOpen) {
+        setTimeout(() => {
+          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 50);
       }
     }
 
@@ -457,9 +494,9 @@
     <h2>📱 ホーム画面に追加してください</h2>
     <p>
       iPhoneで「１－４掲示板」の通知を受け取るには、ホーム画面に追加する必要があります。<br><br>
-      1. Safariの下にある<strong>「共有ボタン（□に↑）」</strong>をタップ<br>
-      2. 下にスクロールして<strong>「ホーム画面に追加」</strong>をタップ<br>
-      3. ホーム画面にできたアイコンから開いてください
+1. Safariの下にある<strong>「共有ボタン（□に↑）」</strong>をタップ<br>
+2. 下にスクロールして<strong>「ホーム画面に追加」</strong>をタップ<br>
+3. ホーム画面にできたアイコンから開いてください
     </p>
   </div>
 
@@ -550,7 +587,29 @@
           <h2 class="section-heading">📚 提出物</h2>
         </div>
 
-        <div class="box">
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 提出物一覧</h3>
+        {% for post in homework_list %}
+          <div class="post-card">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">⏰ 期限：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">現在、提出物の連絡はありません。</p>
+        {% endfor %}
+
+        <button type="button" class="btn btn-open-form" onclick="toggleWriteForm('write-homework', this)">
+          ✏️ 新しく書き込む
+        </button>
+        <div id="write-homework" class="box write-box">
           <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 新しい提出物を書く</h3>
           <form method="POST">
             <input type="hidden" name="category" value="homework">
@@ -577,12 +636,20 @@
             <button type="submit" class="btn btn-submit">提出物をのせる</button>
           </form>
         </div>
+      </div>
 
-        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 提出物一覧</h3>
-        {% for post in homework_list %}
-          <div class="post-card">
+      <!-- 🗓️ 3. 明日の時間割画面 -->
+      <div id="view-timetable" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">🗓️ 明日の時間割</h2>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 時間割一覧</h3>
+        {% for post in timetable_list %}
+          <div class="post-card card-blue">
             <p class="post-subject">【{{ post.subject }}】</p>
-            <p class="post-meta">⏰ 期限：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-meta">📅 対象日：<strong>{{ post.deadline }}</strong></p>
             <p class="post-body">{{ post.content }}</p>
             {% if post.belongings %}
               <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
@@ -594,18 +661,13 @@
             </form>
           </div>
         {% else %}
-          <p style="text-align: center; color: #cbd5e1;">現在、提出物の連絡はありません。</p>
+          <p style="text-align: center; color: #cbd5e1;">まだ時間割の連絡はありません。</p>
         {% endfor %}
-      </div>
 
-      <!-- 🗓️ 3. 明日の時間割画面 -->
-      <div id="view-timetable" class="view-section">
-        <div class="nav-bar">
-          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
-          <h2 class="section-heading">🗓️ 明日の時間割</h2>
-        </div>
-
-        <div class="box">
+        <button type="button" class="btn btn-open-form" onclick="toggleWriteForm('write-timetable', this)">
+          ✏️ 新しく書き込む
+        </button>
+        <div id="write-timetable" class="box write-box">
           <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 時間割・変更を書く</h3>
           <form method="POST">
             <input type="hidden" name="category" value="timetable">
@@ -632,12 +694,20 @@
             <button type="submit" class="btn btn-submit">時間割をのせる</button>
           </form>
         </div>
+      </div>
 
-        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 時間割一覧</h3>
-        {% for post in timetable_list %}
-          <div class="post-card card-blue">
+      <!-- 🏫 4. 行事画面 -->
+      <div id="view-event" class="view-section">
+        <div class="nav-bar">
+          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
+          <h2 class="section-heading">🏫 行事</h2>
+        </div>
+
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 行事一覧</h3>
+        {% for post in event_list %}
+          <div class="post-card card-green">
             <p class="post-subject">【{{ post.subject }}】</p>
-            <p class="post-meta">📅 対象日：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-meta">📅 日付：<strong>{{ post.deadline }}</strong></p>
             <p class="post-body">{{ post.content }}</p>
             {% if post.belongings %}
               <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
@@ -649,18 +719,13 @@
             </form>
           </div>
         {% else %}
-          <p style="text-align: center; color: #cbd5e1;">まだ時間割の連絡はありません。</p>
+          <p style="text-align: center; color: #cbd5e1;">まだ行事の連絡はありません。</p>
         {% endfor %}
-      </div>
 
-      <!-- 🏫 4. 行事画面 -->
-      <div id="view-event" class="view-section">
-        <div class="nav-bar">
-          <button type="button" class="back-btn" onclick="openView('view-home')">← 黒板ホーム</button>
-          <h2 class="section-heading">🏫 行事</h2>
-        </div>
-
-        <div class="box">
+        <button type="button" class="btn btn-open-form" onclick="toggleWriteForm('write-event', this)">
+          ✏️ 新しく書き込む
+        </button>
+        <div id="write-event" class="box write-box">
           <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 行事連絡を書く</h3>
           <form method="POST">
             <input type="hidden" name="category" value="event">
@@ -687,25 +752,6 @@
             <button type="submit" class="btn btn-submit">行事をのせる</button>
           </form>
         </div>
-
-        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 行事一覧</h3>
-        {% for post in event_list %}
-          <div class="post-card card-green">
-            <p class="post-subject">【{{ post.subject }}】</p>
-            <p class="post-meta">📅 日付：<strong>{{ post.deadline }}</strong></p>
-            <p class="post-body">{{ post.content }}</p>
-            {% if post.belongings %}
-              <p style="margin: 0;">🎒 持ち物：<span class="badge">{{ post.belongings }}</span></p>
-            {% endif %}
-
-            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
-              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
-              <button type="submit" class="delete-btn">❌ 消す</button>
-            </form>
-          </div>
-        {% else %}
-          <p style="text-align: center; color: #cbd5e1;">まだ行事の連絡はありません。</p>
-        {% endfor %}
       </div>
 
       <!-- 🎉 5. 打ち上げ画面 -->
@@ -719,7 +765,29 @@
           ⚠️ 本名・電話番号・LINE ID・自宅住所などの個人情報は書かないでください。
         </div>
 
-        <div class="box">
+        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 打ち上げ一覧</h3>
+        {% for post in party_list %}
+          <div class="post-card card-pink">
+            <p class="post-subject">【{{ post.subject }}】</p>
+            <p class="post-meta">📅 日程・期限：<strong>{{ post.deadline }}</strong></p>
+            <p class="post-body">{{ post.content }}</p>
+            {% if post.belongings %}
+              <p style="margin: 0;">🎒 持ち物・予算：<span class="badge">{{ post.belongings }}</span></p>
+            {% endif %}
+
+            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
+              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
+              <button type="submit" class="delete-btn">❌ 消す</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="text-align: center; color: #cbd5e1;">まだ打ち上げの連絡はありません。</p>
+        {% endfor %}
+
+        <button type="button" class="btn btn-open-form" onclick="toggleWriteForm('write-party', this)">
+          ✏️ 新しく書き込む
+        </button>
+        <div id="write-party" class="box write-box">
           <h3 style="margin: 0 0 10px; font-size: 16px;">✏️ 打ち上げ連絡を書く</h3>
           <form method="POST">
             <input type="hidden" name="category" value="party">
@@ -746,25 +814,6 @@
             <button type="submit" class="btn btn-submit">連絡をのせる</button>
           </form>
         </div>
-
-        <h3 style="font-size: 16px; margin: 14px 0 8px;">📌 打ち上げ一覧</h3>
-        {% for post in party_list %}
-          <div class="post-card card-pink">
-            <p class="post-subject">【{{ post.subject }}】</p>
-            <p class="post-meta">📅 日程・期限：<strong>{{ post.deadline }}</strong></p>
-            <p class="post-body">{{ post.content }}</p>
-            {% if post.belongings %}
-              <p style="margin: 0;">🎒 持ち物・予算：<span class="badge">{{ post.belongings }}</span></p>
-            {% endif %}
-
-            <form action="{{ url_for('delete_post', post_id=post.id) }}" method="POST" class="delete-form">
-              <input type="text" name="delete_password" placeholder="合言葉" required class="delete-input">
-              <button type="submit" class="delete-btn">❌ 消す</button>
-            </form>
-          </div>
-        {% else %}
-          <p style="text-align: center; color: #cbd5e1;">まだ打ち上げの連絡はありません。</p>
-        {% endfor %}
       </div>
     {% endif %}
   </div>
