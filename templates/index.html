@@ -25,6 +25,7 @@
       background-color: #162922;
       color: #f8fafc;
       line-height: 1.6;
+      top: 0 !important;
     }
 
     /* 黒板フレーム */
@@ -42,10 +43,46 @@
       font-size: 22px;
       font-weight: bold;
       color: #fffdf5;
-      margin: 4px 0 16px;
+      margin: 4px 0 10px;
       padding-bottom: 10px;
       border-bottom: 2px dashed rgba(255, 253, 245, 0.4);
       letter-spacing: 0.05em;
+    }
+
+    /* 翻訳切替バー */
+    .lang-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .lang-btn {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #fffdf5;
+      border: 1px solid rgba(255, 253, 245, 0.45);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .lang-btn:hover {
+      background-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .translate-credit {
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    /* Google翻訳の余計な上部バーを隠す */
+    .goog-te-banner-frame.skiptranslate,
+    .skiptranslate > iframe.goog-te-banner-frame {
+      display: none !important;
     }
 
     /* ホーム画面の4つの黒板メニューボタン */
@@ -401,7 +438,7 @@
     }
 
     async function requestNotificationPermission() {
-        if (!("Notification" in window)) {
+      if (!("Notification" in window)) {
         alert("このブラウザは通知に対応していません。");
         return;
       }
@@ -411,7 +448,6 @@
       if (permission === "granted") {
         alert("許可されました");
 
-        // もし Service Worker / Push 購読の登録処理がある場合はここで続けて実行する
         if ("serviceWorker" in navigator) {
           const registration = await navigator.serviceWorker.ready;
           console.log("Service Worker 準備完了:", registration);
@@ -451,6 +487,29 @@
       }
     }
 
+    // Google翻訳の言語切り替え（English / 日本語）
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement(
+        {
+          pageLanguage: 'ja',
+          includedLanguages: 'en,ja',
+          autoDisplay: false
+        },
+        'google_translate_element'
+      );
+    }
+
+    function switchBoardLang(lang) {
+      if (lang === 'ja') {
+        document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+        document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=' + location.hostname;
+      } else {
+        document.cookie = 'googtrans=/ja/' + lang + '; path=/;';
+        document.cookie = 'googtrans=/ja/' + lang + '; path=/; domain=' + location.hostname;
+      }
+      location.reload();
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       const isOldiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
       const isNewiOS = navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /Macintosh/.test(navigator.userAgent);
@@ -484,6 +543,12 @@
 
   <div class="blackboard">
     <h1 class="board-title">📝 １－４ 黒板掲示板</h1>
+
+    <div class="lang-bar">
+      <button type="button" class="lang-btn" onclick="switchBoardLang('en')">English</button>
+      <button type="button" class="lang-btn" onclick="switchBoardLang('ja')">日本語</button>
+      <span class="translate-credit">Powered by Google Translate</span>
+    </div>
 
     {% if error %}<div class="msg-error">{{ error }}</div>{% endif %}
     {% if success %}<div class="msg-success">{{ success }}</div>{% endif %}
@@ -799,6 +864,9 @@
       </div>
     {% endif %}
   </div>
+
+  <div id="google_translate_element" style="display:none;"></div>
+  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 
 </body>
 </html>
