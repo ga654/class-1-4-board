@@ -1,11 +1,13 @@
 import json
 import os
+from datetime import timedelta
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from pywebpush import webpush
 import requests
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "class_1_4_secret_key_999")
+app.permanent_session_lifetime = timedelta(days=30)
 
 SUPABASE_URL = os.environ.get(
     "SUPABASE_URL", "https://lhdalwtppyufudtjkxtk.supabase.co"
@@ -84,14 +86,16 @@ def index():
   WRITE_PASSWORD = "abcd"
   pwd_id = None
   if password_data and len(password_data) > 0:
-    VIEW_PASSWORD = str(password_data[0].get("view_password", "1234")).strip()
-    WRITE_PASSWORD = str(password_data[0].get("write_password", "abcd")).strip()
-    pwd_id = password_data[0].get("id")
+    row = password_data[0]
+    VIEW_PASSWORD = str(row.get("view_passwords", "1234")).strip()
+    WRITE_PASSWORD = str(row.get("write_passwords", "abcd")).strip()
+    pwd_id = row.get("id")
 
   if request.method == "POST":
     if "login_password" in request.form:
       login_password = request.form.get("login_password", "").strip()
       if login_password == VIEW_PASSWORD:
+        session.permanent = True
         session["is_logged_in"] = True
         return redirect(url_for("index"))
       else:
@@ -152,7 +156,7 @@ def index():
       new_write = request.form.get("new_write_password", "").strip()
 
       if current_write_pass == WRITE_PASSWORD and pwd_id is not None:
-        payload = {"view_password": new_view, "write_password": new_write}
+        payload = {"view_passwords": new_view, "write_passwords": new_write}
         try:
           requests.patch(
               f"{SUPABASE_URL}/rest/v1/passwords?id=eq.{pwd_id}",
@@ -227,7 +231,7 @@ def delete_post(post_id):
 
   password_data = get_data_from_supabase("passwords")
   WRITE_PASSWORD = (
-      str(password_data[0].get("write_password", "abcd")).strip()
+      str(password_data[0].get("write_passwords", "abcd")).strip()
       if password_data
       else "abcd"
   )
